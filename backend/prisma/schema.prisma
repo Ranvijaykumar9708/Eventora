@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+  ORGANIZER
+}
+
+enum RegistrationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum TicketStatus {
+  VALID
+  USED
+  REVOKED
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  password      String
+  name          String
+  role          Role           @default(USER)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  events        Event[]        @relation("OrganizerEvents")
+  registrations Registration[]
+  notifications Notification[]
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  events      Event[]
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  date        DateTime
+  time        String
+  venue       String
+  image       String?
+  capacity    Int
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  organizerId String
+  organizer   User     @relation("OrganizerEvents", fields: [organizerId], references: [id])
+
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+
+  registrations Registration[]
+
+  @@index([organizerId])
+  @@index([categoryId])
+}
+
+model Registration {
+  id        String             @id @default(uuid())
+  status    RegistrationStatus @default(PENDING)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+
+  ticket    Ticket?
+  payment   Payment?
+
+  @@unique([userId, eventId])
+  @@index([userId])
+  @@index([eventId])
+}
+
+model Payment {
+  id                 String   @id @default(uuid())
+  razorpayOrderId    String   @unique
+  razorpayPaymentId  String?  @unique
+  razorpaySignature  String?
+  amount             Float
+  status             String   @default("CREATED") // CREATED, SUCCESS, FAILED
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  registrationId     String   @unique
+  registration       Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+}
+
+model Ticket {
+  id               String       @id @default(uuid())
+  qrCode           String       @unique
+  status           TicketStatus @default(VALID)
+  entryInstructions String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  registrationId   String       @unique
+  registration     Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
